@@ -25,7 +25,7 @@ import subprocess
 import sys
 import time
 
-from ermis_voz.config import HOME, LOG_PATH, Config, modo, set_modo
+from ermis_voz.config import HOME, LOG_PATH, Config, modo, processo_solto, set_modo
 from ermis_voz.daemon import pedir, rodando
 
 MODOS = ("ferramenta", "maos_livres", "comando", "leitura", "espaco", "desligado")
@@ -39,7 +39,7 @@ async def garantir_daemon(cwd: str | None = None) -> None:
     log = open(LOG_PATH, "a", encoding="utf-8")  # noqa: SIM115 — fica com o processo filho
     subprocess.Popen(
         [sys.executable, "-m", "ermis_voz.cli", "daemon"],
-        cwd=cwd or os.getcwd(), stdout=log, stderr=log, stdin=subprocess.DEVNULL, start_new_session=True,
+        cwd=cwd or os.getcwd(), stdout=log, stderr=log, stdin=subprocess.DEVNULL, **processo_solto(),
     )
     for _ in range(100):
         if rodando():

@@ -32,7 +32,12 @@ chave na plataforma e cola no próprio plugin.
    ermis-voz testar                                      # fala uma frase e mostra o que ouviu
    ```
 
-   Na primeira vez o macOS pede permissão de microfone para o terminal. A chave fica em `~/.ermis-voz/config.json`
+   Funciona no macOS, no Linux e no Windows. No Linux, o áudio precisa do PortAudio
+   (`sudo apt install libportaudio2`, ou o pacote equivalente da sua distribuição). No Windows, o cliente fala com o
+   daemon por uma porta local, protegida por um segredo que só o seu usuário lê.
+
+   Na primeira vez o macOS pede permissão de microfone para o terminal (no Windows, libere o microfone para apps de
+   desktop em Configurações > Privacidade). A chave fica em `~/.ermis-voz/config.json`
    (só o seu usuário lê). Dentro do Claude Code também dá: `/ermis-voz:chave SUA_CHAVE`; aí a chave passa pela
    conversa, então prefira o terminal.
 

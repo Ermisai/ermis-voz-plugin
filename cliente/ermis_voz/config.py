@@ -12,6 +12,16 @@ from ermis_voz.chave import variantes
 HOME = Path(os.environ.get("ERMIS_VOZ_HOME", "~/.ermis-voz")).expanduser()
 CONFIG_PATH = HOME / "config.json"
 SOCKET_PATH = HOME / "daemon.sock"
+
+
+def processo_solto() -> dict:
+    """Argumentos do Popen para um processo que segue sozinho (sem janela no Windows, sem sessão no macOS e Linux)."""
+    import subprocess
+    import sys
+
+    if sys.platform == "win32":
+        return {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW}
+    return {"start_new_session": True}
 MODO_PATH = HOME / "modo"  # ferramenta | maos_livres | comando | leitura | desligado
 APRENDIDOS_PATH = HOME / "aprendidos.json"
 LOG_PATH = HOME / "daemon.log"

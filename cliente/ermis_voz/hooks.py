@@ -150,12 +150,14 @@ def _em_segundo_plano(evento: str, entrada: dict) -> None:
     """Roda o hook num processo solto e volta na hora: a voz nunca segura o trabalho do Claude."""
     import subprocess
 
+    from ermis_voz.config import processo_solto
+
     from ermis_voz.daemon import HOME
 
     HOME.mkdir(parents=True, exist_ok=True)
     log = open(HOME / "hooks.log", "a", encoding="utf-8")  # noqa: SIM115 — fica com o processo filho
     proc = subprocess.Popen([sys.executable, "-m", "ermis_voz.cli", "hook", evento], stdin=subprocess.PIPE,
-                            stdout=subprocess.DEVNULL, stderr=log, start_new_session=True)
+                            stdout=subprocess.DEVNULL, stderr=log, **processo_solto())
     assert proc.stdin is not None
     proc.stdin.write(json.dumps(entrada).encode())
     proc.stdin.close()

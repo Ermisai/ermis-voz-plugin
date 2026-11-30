@@ -31,6 +31,8 @@ import json
 import logging
 import os
 import random
+import secrets
+import sys
 import time
 import uuid
 from collections import deque
@@ -232,6 +234,8 @@ class Daemon:
             self._mudar("desligado")
             with contextlib.suppress(OSError):
                 SOCKET_PATH.unlink()
+            with contextlib.suppress(OSError):
+                PORTA_PATH.unlink()
 
     def _canal(self, termos: list[str]) -> VoiceApi:
         return VoiceApi(self.cfg.servidor, self.cfg.token, voz=self.cfg.voz, velocidade=self.cfg.velocidade,
@@ -1050,8 +1054,14 @@ class Daemon:
         with contextlib.suppress(OSError):
             SOCKET_PATH.unlink()
 
+        segredo = secrets.token_hex(16) if USA_TCP else None
+
         async def handle(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
             try:
+                if segredo is not None:  # TCP local: só quem lê o arquivo do usuário fala com o daemon
+                    primeira = await reader.readline()
+                    if not secrets.compare_digest(primeira.strip(), segredo.encode()):
+                        return
                 while line := await reader.readline():
                     try:
                         req = json.loads(line)
@@ -1064,14 +1074,46 @@ class Daemon:
             finally:
                 writer.close()
 
+        if USA_TCP:
+            server = await asyncio.start_server(handle, host="127.0.0.1", port=0, limit=2**20)
+            porta = server.sockets[0].getsockname()[1]
+            PORTA_PATH.write_text(json.dumps({"porta": porta, "segredo": segredo}), encoding="utf-8")
+            with contextlib.suppress(OSError):
+                os.chmod(PORTA_PATH, 0o600)
+            return server
         server = await asyncio.start_unix_server(handle, path=str(SOCKET_PATH), limit=2**20)
         os.chmod(SOCKET_PATH, 0o600)
         return server
 
 
+# O Windows não tem socket Unix no asyncio: lá o daemon escuta em 127.0.0.1, numa porta livre, e quem fala com ele
+# mostra o segredo guardado em ~/.ermis-voz/daemon.porta (como o socket, só o próprio usuário lê)
+USA_TCP = sys.platform == "win32" or os.environ.get("ERMIS_VOZ_TCP") == "1"
+PORTA_PATH = HOME / "daemon.porta"
+
+
+def _porta() -> tuple[int, str] | None:
+    try:
+        d = json.loads(PORTA_PATH.read_text(encoding="utf-8"))
+        return int(d["porta"]), str(d["segredo"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+async def _abrir() -> tuple[asyncio.StreamReader, asyncio.StreamWriter]:
+    if not USA_TCP:
+        return await asyncio.open_unix_connection(str(SOCKET_PATH), limit=2**20)
+    p = _porta()
+    if p is None:
+        raise ConnectionRefusedError("o daemon de voz não está rodando")
+    reader, writer = await asyncio.open_connection("127.0.0.1", p[0], limit=2**20)
+    writer.write(p[1].encode() + b"\n")
+    return reader, writer
+
+
 async def pedir(req: dict, timeout: float = 600.0) -> dict:
     """Manda um comando ao daemon (para o MCP, os hooks e a linha de comando)."""
-    reader, writer = await asyncio.wait_for(asyncio.open_unix_connection(str(SOCKET_PATH), limit=2**20), 3)
+    reader, writer = await asyncio.wait_for(_abrir(), 3)
     try:
         writer.write((json.dumps(req, ensure_ascii=False) + "\n").encode())
         await writer.drain()
@@ -1084,12 +1126,20 @@ async def pedir(req: dict, timeout: float = 600.0) -> dict:
 def rodando() -> bool:
     import socket
 
-    if not SOCKET_PATH.exists():
-        return False
-    s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    if USA_TCP:
+        p = _porta()
+        if p is None:
+            return False
+        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        alvo: object = ("127.0.0.1", p[0])
+    else:
+        if not SOCKET_PATH.exists():
+            return False
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        alvo = str(SOCKET_PATH)
     try:
         s.settimeout(1)
-        s.connect(str(SOCKET_PATH))
+        s.connect(alvo)
         return True
     except OSError:
         return False
