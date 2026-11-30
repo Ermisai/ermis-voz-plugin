@@ -1,0 +1,23 @@
+{
+  "name": "ermis",
+  "metadata": {
+    "description": "Plugins da Ermis para o Claude Code"
+  },
+  "owner": {
+    "name": "Ermis"
+  },
+  "plugins": [
+    {
+      "name": "ermis-voz",
+      "description": "Voz em português no Claude Code: fale com o Claude e ouça as respostas, com cancelamento de eco, interrupção por voz e correção de termos técnicos.",
+      "source": "./plugin",
+      "category": "productivity"
+    },
+    {
+      "name": "ermis-voz-painel",
+      "description": "Mostra ao vivo, acima do prompt, o que você está falando e o estado da voz (ouvindo, falando, Claude pensando, Claude falando).",
+      "source": "./plugin-painel",
+      "category": "productivity"
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "name": "ermis-voz-painel",
+  "version": "0.6.3",
+  "author": { "name": "Ermis" },
+  "description": "Ermis Voz: mostra ao vivo, acima do prompt, o que você está falando e o estado da voz (ouvindo, falando, Claude pensando, Claude falando).",
+  "types": "./types/index.d.ts"
+}
